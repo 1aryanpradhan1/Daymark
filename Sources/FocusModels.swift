@@ -398,18 +398,13 @@ struct WorkspaceState: Codable, Sendable {
 
     func phoneSessions(on date: Date, calendar: Calendar = .current) -> [PhoneFocusSession] {
         guard let day = calendar.dateInterval(of: .day, for: date) else { return [] }
-        let tracked = pairedPhoneEvents?.values.flatMap { PhoneUsageEvent.sessions($0, during: day) } ?? []
-        let old: [PhoneFocusSession]
-        let cutover = tracked.map(\.start).min() ?? day.end
         if phoneImportEnabled == true, let archive = phoneArchive, archive.deviceID == phoneSourceID {
-            old = archive.sessions.values.compactMap { session in
-                guard session.start < cutover, session.end > day.start else { return nil }
-                return .init(start: session.start, end: min(session.end, cutover), identity: session.identity)
+            return archive.sessions.values.compactMap { session in
+                guard session.start < day.end, session.end > day.start else { return nil }
+                return .init(start: max(session.start, day.start), end: min(session.end, day.end), identity: session.identity)
             }
-        } else {
-            old = []
         }
-        return tracked + old
+        return pairedPhoneEvents?.values.flatMap { PhoneUsageEvent.sessions($0, during: day) } ?? []
     }
 
     func dailyActivity(_ date: Date, calendar: Calendar = .current) -> [ActivityBucket] {
@@ -490,18 +485,31 @@ struct WorkspaceSync: Codable, Sendable {
     var taskHistory: [Date: DailyTaskSnapshot]? = nil
     var tipsByDate: [String: String]? = nil
     var researchByDate: [String: DailyResearchReport]? = nil
+    var phoneImportEnabled: Bool? = nil
+    var phoneSourceID: String? = nil
+    var phoneArchive: PhoneFocusArchive? = nil
 }
 
 extension WorkspaceState {
     func share(now: Date = .now, tipsByDate: [String: String]? = nil, researchByDate: [String: DailyResearchReport]? = nil) -> WorkspaceSync {
         let limit = Calendar.current.date(byAdding: .day, value: -90, to: now) ?? now
+        let phoneLimit = Calendar.current.date(byAdding: .day, value: -14, to: now) ?? now
+        let recentArchive = phoneArchive.map { archive in
+            PhoneFocusArchive(
+                deviceID: archive.deviceID,
+                sessions: archive.sessions.filter { $0.value.end >= phoneLimit },
+                lastChecked: archive.lastChecked
+            )
+        }
         return .init(sent: now, activities: activities.filter { $0.value.hour >= limit },
                      rules: rules, ruleTimes: ruleTimes ?? [:], tasks: tasks, taskTombstones: taskTombstones ?? [:],
                      sessions: sessions, goals: goals, ankiDays: ankiDays?.filter { $0.key >= limit },
                      manualBlocks: manualBlocks?.filter { $0.end >= limit },
                      distractionEvents: distractionEvents?.filter { $0 >= limit },
                      taskHistory: taskHistory?.filter { $0.key >= limit },
-                     tipsByDate: tipsByDate, researchByDate: researchByDate)
+                     tipsByDate: tipsByDate, researchByDate: researchByDate,
+                     phoneImportEnabled: phoneImportEnabled, phoneSourceID: phoneSourceID,
+                     phoneArchive: recentArchive)
     }
 
     mutating func merge(_ other: WorkspaceSync) {
@@ -545,6 +553,20 @@ extension WorkspaceState {
             var history = taskHistory ?? [:]
             history.merge(remoteHistory, uniquingKeysWith: { $0.updated >= $1.updated ? $0 : $1 })
             taskHistory = history
+        }
+        if let remoteEnabled = other.phoneImportEnabled, phoneImportEnabled == nil || remoteEnabled {
+            phoneImportEnabled = remoteEnabled
+        }
+        if let remoteSource = other.phoneSourceID, phoneSourceID == nil || other.phoneArchive != nil {
+            phoneSourceID = remoteSource
+        }
+        if let remoteArchive = other.phoneArchive {
+            if var current = phoneArchive, current.deviceID == remoteArchive.deviceID {
+                current.merge(Array(remoteArchive.sessions.values), now: other.sent)
+                phoneArchive = current
+            } else if (remoteArchive.lastChecked ?? .distantPast) >= (phoneArchive?.lastChecked ?? .distantPast) {
+                phoneArchive = remoteArchive
+            }
         }
         activities.merge(other.activities) { lhs, rhs in lhs.seconds >= rhs.seconds ? lhs : rhs }
         for (key, rule) in other.rules {
