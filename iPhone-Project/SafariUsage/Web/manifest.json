@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Daymark Website Activity",
+  "version": "1.0",
+  "description": "Record the domain of the active Safari page for your Daymark timeline.",
+  "permissions": ["nativeMessaging"],
+  "content_scripts": [{
+    "matches": ["https://*/*", "http://*/*"],
+    "js": ["page.js"],
+    "run_at": "document_start"
+  }],
+  "background": { "scripts": ["background.js"], "persistent": false }
+}
