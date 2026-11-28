@@ -92,9 +92,20 @@ cd Daymark
 
 ---
 
-## Step 6: Set Up iPhone Screen Time Automations (Shortcuts)
+## Step 6: Set Up iPhone Screen Time
 
-Because iOS does not expose other apps' live usage directly, Daymark uses Apple **Shortcuts** automations to log when apps open and close:
+Daymark prioritizes **Apple Screen Time (Share Across Devices)** and can also use **Shortcuts** automations as a fallback.
+
+### Option A: Apple Screen Time (Recommended)
+1. On both your **iPhone** and **Mac** (signed into the same Apple Account), open **Settings → Screen Time** and turn **Share Across Devices** **ON**.
+2. On your **Mac**, grant **Full Disk Access** to `/Applications/Daymark.app`:
+   - **System Settings → Privacy & Security → Full Disk Access** → click **+** and add `/Applications/Daymark.app`.
+   - Quit (`Cmd + Q`) and reopen Daymark.
+3. In Daymark on your **Mac**, go to **Settings → Activity & Screen Time**, enable **iPhone Screen Time**, and select your iPhone from the source dropdown.
+4. Daymark automatically reads Apple's synced Biome stream, maps bundle IDs to app names, filters internal iOS UI overlays, and syncs the timeline to your iPhone. The Mac **Telemetry** pill shows the latest time your iPhone pushed a Screen Time update, and the iPhone **Telemetry** pill shows the last time your Mac synced.
+
+### Option B: Shortcuts Automations (Optional Fallback)
+If you prefer instant per-app logging without Share Across Devices, you can use Apple **Shortcuts** automations:
 
 1. Open the **Shortcuts** app on your iPhone.
 2. Tap the **Automation** tab at the bottom → tap **+** (top right).
@@ -114,7 +125,7 @@ Repeat for each app you want tracked on your iPhone. Locking your phone triggers
 
 ## Step 7: Optional Integrations
 
-- **Anki** (Mac): Daymark auto-detects your Anki collection in `~/Library/Application Support/Anki2`, or you can choose a `collection.anki2` file in **Settings → Calendar & Anki**.
+- **Anki** (Mac): Daymark auto-detects your Anki collection in `~/Library/Application Support/Anki2`, or you can choose a `collection.anki2` file in **Settings → Calendar & Anki**. Anki stats refresh every **15 minutes** (and when Anki launches or on manual refresh).
 - **Briefings & Research**: In **Settings → ChatGPT briefings**, choose a folder containing `YYYY-MM-DD-insights.md` or `YYYY-MM-DD-research.md` files.
 - **First-Launch Date**: Scores and history automatically start from the date you first open Daymark (`daymark.firstLaunchDate`).
 
