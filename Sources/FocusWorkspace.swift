@@ -313,7 +313,7 @@ final class FocusWorkspace: ObservableObject {
     }
 
     func updateAnkiSummary() async {
-        guard !readingAnkiSummary, Date().timeIntervalSince(lastAnkiSummaryRead) >= 240 else { return }
+        guard !readingAnkiSummary, Date().timeIntervalSince(lastAnkiSummaryRead) >= 900 else { return }
         lastAnkiSummaryRead = .now
         readingAnkiSummary = true
         defer { readingAnkiSummary = false }

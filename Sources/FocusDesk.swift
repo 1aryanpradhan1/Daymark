@@ -598,7 +598,7 @@ private struct AnkiScreenAnalytics: View {
         .task(id: RefreshKey(path: ankiPath, revision: ankiRevision)) {
             await readAnki()
             while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(120)) } catch { break }
+                do { try await Task.sleep(for: .seconds(900)) } catch { break }
                 await readAnki()
             }
         }
