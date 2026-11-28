@@ -8,8 +8,10 @@ enum ScreenTimeImport {
     struct Device: Identifiable, Equatable, Sendable {
         let id: String
         let latest: Date?
+        let lastModified: Date?
         let recentApps: [String]
         var label: String { "Device " + String(id.replacingOccurrences(of: "-", with: "").prefix(8)).uppercased() }
+        var lastPushed: Date? { [latest, lastModified].compactMap { $0 }.max() }
     }
 
     struct Result: Sendable {
@@ -36,7 +38,7 @@ enum ScreenTimeImport {
 
     static func read(source: URL = source, selected: String?, now: Date = .now) throws -> Result {
         let fm = FileManager.default
-        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .isRegularFileKey, .fileSizeKey]
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
         let roots = try fm.contentsOfDirectory(at: source, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)
         guard let remote = roots.first(where: { $0.lastPathComponent == "remote" }) else {
             return .init(devices: [], sessions: [], skippedFiles: 0)
@@ -53,6 +55,9 @@ enum ScreenTimeImport {
                   let properties = try? folder.resourceValues(forKeys: keys),
                   properties.isDirectory == true, properties.isSymbolicLink != true else { continue }
             let files = try segmentFiles(in: folder, properties: keys)
+            let lastModified = files.compactMap {
+                try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            }.max()
             // Read full history for the chosen device. Other device previews use only the latest segments.
             let scanned = id == selected ? files[...] : files.suffix(8)
             var events: [Event] = []
@@ -78,7 +83,7 @@ enum ScreenTimeImport {
                 if !recent.contains(name) { recent.append(name) }
                 if recent.count == 4 { break }
             }
-            devices.append(.init(id: id, latest: ordered.last?.time, recentApps: recent))
+            devices.append(.init(id: id, latest: ordered.last?.time, lastModified: lastModified, recentApps: recent))
             if id == selected { selectedSessions = sessions(ordered) }
         }
         return .init(devices: devices.sorted {

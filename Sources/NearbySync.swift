@@ -111,6 +111,7 @@ final class NearbySync: NSObject, ObservableObject {
     @Published private(set) var active = false
     @Published private(set) var lastReceived: Date?
     @Published private(set) var lastSent: Date?
+    @Published private(set) var lastMacSync: Date? = UserDefaults.standard.object(forKey: "daymark.lastMacSync") as? Date
 
     var onSnapshot: ((SyncSnapshot) -> Void)?
     var onWorkspace: ((WorkspaceSync) -> Void)?
@@ -238,6 +239,15 @@ final class NearbySync: NSObject, ObservableObject {
     func stop() {
         disconnect()
         SyncKeychain.clear()
+        lastMacSync = nil
+        UserDefaults.standard.removeObject(forKey: "daymark.lastMacSync")
+    }
+
+    private func recordMacSync(_ date: Date = .now) {
+        if lastMacSync.map({ date > $0 }) ?? true {
+            lastMacSync = date
+            UserDefaults.standard.set(date, forKey: "daymark.lastMacSync")
+        }
     }
 
     private func disconnect() {
@@ -369,6 +379,7 @@ final class NearbySync: NSObject, ObservableObject {
         }
         if sent {
             lastSent = snapshot.updated
+            recordMacSync()
             status = "Mac received a background Health update"
         }
     }
@@ -421,6 +432,7 @@ final class NearbySync: NSObject, ObservableObject {
             guard self.peer == peer, value.sent.timeIntervalSinceNow < 300,
                   receivedWorkspaceAt.map({ value.sent > $0 }) ?? true else { return }
             receivedWorkspaceAt = value.sent
+            recordMacSync()
             status = "Workspace synced"
             onWorkspace?(value)
         case .phoneUsage(let capture):
@@ -432,6 +444,7 @@ final class NearbySync: NSObject, ObservableObject {
         case .receipt(let updated):
             guard browser != nil, self.peer == peer, updated == lastAttempted else { return }
             lastSent = updated
+            recordMacSync()
             status = "Mac is up to date"
         }
     }

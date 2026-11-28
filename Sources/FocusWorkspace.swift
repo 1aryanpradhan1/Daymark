@@ -202,9 +202,14 @@ final class FocusWorkspace: ObservableObject {
     }
 
     var lastScreenTimeSync: Date? {
-        [state.phoneArchive?.lastChecked, latestPhoneShortcutEvent?.time]
-            .compactMap { $0 }
-            .max()
+        #if os(macOS)
+        let biomePush = state.phoneArchive?.lastPushed
+            ?? phoneDevices.first(where: { $0.id == state.phoneSourceID })?.lastPushed
+            ?? state.phoneArchive?.sessions.values.map(\.end).max()
+        return biomePush ?? latestPhoneShortcutEvent?.time
+        #else
+        return state.phoneArchive?.lastPushed ?? latestPhoneShortcutEvent?.time
+        #endif
     }
 
     func receivePhoneUsage(_ capture: PhoneUsageTransfer) {
@@ -288,11 +293,14 @@ final class FocusWorkspace: ObservableObject {
                 phoneImportStatus = "Waiting for Apple to sync a device. Check Share Across Devices on your iPhone and Mac."
                 return
             }
-            guard let archive = result.archive, let device = data.devices.first(where: { $0.id == archive.deviceID }) else {
+            guard var archive = result.archive, let device = data.devices.first(where: { $0.id == archive.deviceID }) else {
                 phoneImportStatus = "Choose your iPhone’s source below. Apple identifies synced sources by ID."
                 return
             }
-            if result.changed || state.phoneArchive?.deviceID != archive.deviceID { screenTimeRevision &+= 1 }
+            archive.lastPushed = [archive.lastPushed, device.lastPushed].compactMap { $0 }.max()
+            if result.changed || state.phoneArchive?.deviceID != archive.deviceID || state.phoneArchive?.lastPushed != archive.lastPushed {
+                screenTimeRevision &+= 1
+            }
             state.phoneArchive = archive
             checkpoint()
             let suffix = data.skippedFiles > 0 ? " Some stream files were unreadable." : ""

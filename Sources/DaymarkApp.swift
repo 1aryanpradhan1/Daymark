@@ -416,7 +416,7 @@ private struct Dashboard: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Daymark").font(.system(size: 20, weight: .semibold))
-                Text("DAYMARK // OS").font(.system(size: 9, weight: .bold, design: .monospaced))
+                Text("ARYAN // OS").font(.system(size: 9, weight: .bold, design: .monospaced))
                     .tracking(1.6).foregroundStyle(mint.opacity(0.85))
             }
         }
@@ -603,9 +603,9 @@ private struct Dashboard: View {
         TimelineView(.periodic(from: .now, by: 1)) { clock in
             let hour = Calendar.current.component(.hour, from: clock.date)
             let salutation = switch hour {
-            case 4..<12: "Good morning"
-            case 12..<18: "Good afternoon"
-            default: "Good evening"
+            case 4..<12: "Good morning, Aryan"
+            case 12..<18: "Good afternoon, Aryan"
+            default: "Good evening, Aryan"
             }
             VStack(alignment: .leading, spacing: 5) {
                 if tab != .settings {
@@ -1548,13 +1548,20 @@ private struct Dashboard: View {
         let telemetryValue: String = {
             #if os(macOS)
             if workspace.phoneImportRunning || model.loading { return "Syncing…" }
-            #else
-            if model.loading { return "Syncing…" }
-            #endif
             if let syncedAt = workspace.lastScreenTimeSync ?? model.lastSync {
                 return "Screen Time · \(syncedAt.formatted(date: .omitted, time: .shortened))"
             }
             return model.source.rawValue
+            #else
+            if model.loading { return "Syncing…" }
+            if let syncedAt = model.nearby.lastMacSync {
+                return "Mac Sync · \(syncedAt.formatted(date: .omitted, time: .shortened))"
+            }
+            if let syncedAt = model.lastSync {
+                return "\(model.source.rawValue) · \(syncedAt.formatted(date: .omitted, time: .shortened))"
+            }
+            return model.source.rawValue
+            #endif
         }()
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: wide ? 4 : 2), spacing: 10) {
             hudPill(label: "NEXT UP", value: nextDetail, icon: "calendar.badge.clock", color: mint) {
@@ -2717,7 +2724,9 @@ private struct Dashboard: View {
                         Text("Choose a synced device").tag(nil as String?)
                         ForEach(workspace.phoneDevices) { device in
                             let hint = device.recentApps.prefix(2).joined(separator: ", ")
-                            Text(hint.isEmpty ? device.label : "\(device.label) · \(hint)").tag(Optional(device.id))
+                            let updated = device.latest?.formatted(date: .abbreviated, time: .shortened)
+                            let parts = [device.label, updated, hint.isEmpty ? nil : hint].compactMap { $0 }
+                            Text(parts.joined(separator: " · ")).tag(Optional(device.id))
                         }
                     }
                     if workspace.phoneDevices.count > 1 {

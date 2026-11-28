@@ -76,6 +76,7 @@ struct PhoneFocusArchive: Codable, Sendable {
     let deviceID: String
     var sessions: [String: PhoneFocusSession] = [:]
     var lastChecked: Date?
+    var lastPushed: Date? = nil
 
     @discardableResult mutating func merge(_ incoming: [PhoneFocusSession], now: Date) -> Bool {
         let cutoff = now.addingTimeInterval(-90 * 86_400)
@@ -498,7 +499,8 @@ extension WorkspaceState {
             PhoneFocusArchive(
                 deviceID: archive.deviceID,
                 sessions: archive.sessions.filter { $0.value.end >= phoneLimit },
-                lastChecked: archive.lastChecked
+                lastChecked: archive.lastChecked,
+                lastPushed: archive.lastPushed
             )
         }
         return .init(sent: now, activities: activities.filter { $0.value.hour >= limit },
@@ -563,6 +565,7 @@ extension WorkspaceState {
         if let remoteArchive = other.phoneArchive {
             if var current = phoneArchive, current.deviceID == remoteArchive.deviceID {
                 current.merge(Array(remoteArchive.sessions.values), now: other.sent)
+                current.lastPushed = [current.lastPushed, remoteArchive.lastPushed].compactMap { $0 }.max()
                 phoneArchive = current
             } else if (remoteArchive.lastChecked ?? .distantPast) >= (phoneArchive?.lastChecked ?? .distantPast) {
                 phoneArchive = remoteArchive
