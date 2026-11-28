@@ -61,8 +61,9 @@ struct PhoneUsageEvent: Codable, Hashable, Sendable {
         var slices: [Self] = []
         var result: [PhoneFocusSession] = []
 
-        func finish(_ app: Self, at end: Date) {
-            guard (1...14_400).contains(end.timeIntervalSince(app.time)), day.start < end, day.end > app.time else { return }
+        func finish(_ app: Self, at end: Date, implicit: Bool = false) {
+            let maxDuration: TimeInterval = implicit ? 120 : 14_400
+            guard (1...maxDuration).contains(end.timeIntervalSince(app.time)), day.start < end, day.end > app.time else { return }
             let safari = app.label.caseInsensitiveCompare("Safari") == .orderedSame
             let bundle = safari ? "com.apple.mobilesafari" : "iphone.shortcut." + app.label.lowercased()
             var cursor = app.time
@@ -92,7 +93,7 @@ struct PhoneUsageEvent: Codable, Hashable, Sendable {
             case .opened:
                 if let current = app {
                     if current.label.caseInsensitiveCompare(event.label) == .orderedSame { continue }
-                    finish(current, at: event.time)
+                    finish(current, at: event.time, implicit: true)
                 }
                 app = event
                 // An extension event can precede Safari’s app-open automation slightly.
