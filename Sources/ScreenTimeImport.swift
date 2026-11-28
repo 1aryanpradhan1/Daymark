@@ -73,7 +73,7 @@ enum ScreenTimeImport {
                 return left.bundle < right.bundle
             }
             var recent: [String] = []
-            for event in ordered.reversed() where event.entered && !systemApps.contains(event.bundle) {
+            for event in ordered.reversed() where event.entered && !isSystemBundle(event.bundle) {
                 let name = appName(event.bundle)
                 if !recent.contains(name) { recent.append(name) }
                 if recent.count == 4 { break }
@@ -108,8 +108,16 @@ enum ScreenTimeImport {
 
     private static let systemApps: Set<String> = [
         "com.apple.springboard.stand-by", "com.apple.loginwindow", "com.apple.ScreenSaver.Engine",
-        "com.apple.springboard"
+        "com.apple.springboard", "com.apple.springboard.today-view", "com.apple.springboard.home-screen",
+        "com.apple.springboard.spotlight", "com.apple.control-center", "com.apple.notificationcenterui",
+        "com.apple.InCallService", "com.apple.Siri", "com.apple.lockscreen"
     ]
+
+    private static func isSystemBundle(_ bundle: String) -> Bool {
+        let lower = bundle.lowercased()
+        if systemApps.contains(bundle) || systemApps.contains(where: { $0.lowercased() == lower }) { return true }
+        return lower.hasPrefix("com.apple.springboard.")
+    }
 
     private static func sessions(_ events: [Event]) -> [PhoneFocusSession] {
         var active: Event?
@@ -121,7 +129,7 @@ enum ScreenTimeImport {
             }
             if event.entered == (event.bundle == current.bundle) { continue }
             let length = event.time.timeIntervalSince(current.time)
-            if (1...14_400).contains(length) && !systemApps.contains(current.bundle) {
+            if (1...14_400).contains(length) && !isSystemBundle(current.bundle) {
                 result.append(.init(start: current.time, end: event.time,
                                     identity: .init(app: appName(current.bundle), bundle: current.bundle, host: nil)))
             }
@@ -133,29 +141,53 @@ enum ScreenTimeImport {
     private static func appName(_ bundle: String) -> String {
         let name = bundle.lowercased()
         switch name {
+        case "app.daymark.personalhealth": return "Daymark"
         case "com.apple.mobilesafari": return "Safari"
         case "com.apple.mobilesms": return "Messages"
         case "com.apple.mobilephone": return "Phone"
         case "com.apple.mobilemail": return "Mail"
         case "com.apple.mobilecal": return "Calendar"
         case "com.apple.mobilenotes": return "Notes"
+        case "com.apple.mobileslideshow": return "Photos"
+        case "com.apple.camera": return "Camera"
+        case "com.apple.mobiletimer": return "Clock"
+        case "com.apple.findmy": return "Find My"
+        case "com.apple.maps": return "Maps"
+        case "com.apple.weather": return "Weather"
+        case "com.apple.health": return "Health"
+        case "com.apple.fitness": return "Fitness"
+        case "com.apple.appstore": return "App Store"
+        case "com.apple.shortcuts": return "Shortcuts"
         case "com.apple.podcasts": return "Podcasts"
         case "com.apple.music": return "Music"
         case "com.apple.preferences": return "Settings"
         case "com.burbn.instagram": return "Instagram"
         case "com.reddit.reddit": return "Reddit"
         case "com.google.ios.youtube": return "YouTube"
+        case "com.google.docs": return "Google Docs"
+        case "com.google.chrome.ios": return "Chrome"
+        case "com.google.gmail": return "Gmail"
         case "com.zhiliaoapp.musically": return "TikTok"
         case "com.toyopagroup.picaboo": return "Snapchat"
         case "com.atebits.tweetie2": return "X"
         case "com.facebook.facebook": return "Facebook"
         case "com.burbn.barcelona": return "Threads"
+        case "com.linkedin.linkedin": return "LinkedIn"
+        case "com.openai.chat": return "ChatGPT"
+        case "com.anthropic.claude": return "Claude"
+        case "com.microsoft.office.outlook": return "Outlook"
+        case "com.spotify.client": return "Spotify"
+        case "com.tinyspeck.chatlyio": return "Slack"
+        case "notion.id", "com.notion.id": return "Notion"
+        case "com.hammerandchisel.discord", "com.discord": return "Discord"
         case "org.zotero.ios": return "Zotero"
         case "com.instructure.icanvas": return "Canvas Student"
         case _ where name.contains("ankimobile"): return "Anki"
         case _ where name.contains("brightspace") || name.hasPrefix("com.d2l."): return "Brightspace"
         case _ where name.contains("amboss"): return "AMBOSS"
-        default: return bundle.split(separator: ".").last.map(String.init) ?? bundle
+        default:
+            let raw = bundle.split(separator: ".").last.map(String.init) ?? bundle
+            return raw.prefix(1).uppercased() + raw.dropFirst()
         }
     }
 
